@@ -21,13 +21,15 @@
    ══════════════════════════════════════════════════════════════════ */
 
 .kym-badge {
-  /* Lives inside the box around the card's still, top-right: MUBI writes
-     film titles over the bottom of some stills */
+  /* Lives in the card's overlay, bottom-right: the title and director sit
+     bottom-left, and MUBI's mute control darkens the top-right corner */
   position: absolute;
-  top: 6px;
-  inset-inline-end: 6px;
-  /* Above the still, below MUBI's header and menus */
-  z-index: 2;
+  bottom: 8px;
+  inset-inline-end: 8px;
+  /* Above MUBI's film link (3) and the expanded hover panel (5), so it
+     stays visible and clickable; the card's own stacking context keeps it
+     below MUBI's header and menus */
+  z-index: 6;
   box-sizing: border-box;
 
   display: flex;
@@ -58,10 +60,11 @@
 /* On a film's own page: after the title, in the text flow */
 .kym-badge.kym-badge-inline {
   position: relative;
-  top: auto;
+  bottom: auto;
   inset-inline-end: auto;
   display: inline-flex;
   vertical-align: middle;
+  align-self: center;
   margin-inline-start: 12px;
   height: 24px;
   font-size: 13px;
@@ -69,7 +72,8 @@
   text-transform: none;
 }
 
-.kym-badge:hover {
+.kym-badge:hover,
+.kym-badge.kym-hot {
   transform: scale(1.08);
   filter: brightness(1.08);
 }

@@ -16,6 +16,8 @@ A Chrome extension that overlays **Letterboxd community ratings** on every film 
 
 - **Everywhere you browse** — Now Showing, collections, search and "more like this" rows all get badges, and a film's own page shows its rating next to the title. Series are skipped
 
+- **Out of the way** — The badge sits in the still's bottom-right corner, clear of the title and MUBI's mute control, stays visible while a tile plays its trailer, and appears beside the Watch button when a tile expands
+
 - **Hover detail card** — Hover any badge to see title, year, star rating, rating count, and a direct Letterboxd link. Click the badge to open the film on Letterboxd
 
 - **Right film, every time** — Each film's year and original-language titles come from MUBI itself, the film is matched on TMDB by title and year (falling back to the original title, so "Burning" finds 버닝), and a Letterboxd page is only accepted if it is that exact TMDB film. No badge is better than a wrong one
@@ -43,8 +45,8 @@ A Chrome extension that overlays **Letterboxd community ratings** on every film 
 ```
 MUBI page loads
         ↓
-content.js finds film cards: links to /{lang}/{country}/films/{slug} that
-contain an image (IntersectionObserver + MutationObserver)
+content.js finds film cards: the empty link to /{lang}/{country}/films/{slug}
+that MUBI lays over each still (IntersectionObserver + MutationObserver)
         ↓
 Background worker checks the local cache
         ↓ (cache miss)

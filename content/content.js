@@ -1,10 +1,14 @@
 /**
  * content.js — Letterboxd Ratings for MUBI
  *
- * MUBI film cards are links to the film's page with its still inside:
- *   <a href="/en/in/films/perfect-days"> … <img src="…/images/film/343977/…"> …
- * MUBI's markup uses generated class names, so cards are found by that
- * link shape only. The badge goes on the image's box.
+ * MUBI film cards have an empty link to the film laid over its still:
+ *   <div>
+ *     <div><div><img alt="Taxi moto"></div></div>
+ *     <div><div></div><a href="/en/in/films/taxi-moto"></a></div>
+ *     <h3>TAXI MOTO</h3> …
+ * MUBI's markup uses generated class names, so cards are found from the
+ * link: up to the nearest image of that one film. The badge goes on the
+ * overlay (or the image's box), top-right.
  *
  * On a film's own page (/films/{slug}) a badge is added after the title.
  *
@@ -118,13 +122,48 @@ window.addEventListener("unhandledrejection", (event) => {
 
   // ── Card discovery ──────────────────────────────────────────────────────
 
+  const cardOfHost = new WeakMap(); // badge host → its film link
+
+  /** Does el sit over the image (same box, give or take)? */
+  function covers(el, img) {
+    const a = el.getBoundingClientRect(), b = img.getBoundingClientRect();
+    if (!b.width || !b.height) return false;
+    return a.width >= b.width * 0.8 && a.height >= b.height * 0.8 &&
+      Math.abs(a.top - b.top) < 24 && Math.abs(a.left - b.left) < 24;
+  }
+
   function describeCard(card) {
     const slug = slugFromHref(card.getAttribute("href"));
-    const img = card.querySelector("img");
-    if (!slug || !img) return null;
-    let host = img.parentElement;
-    if (host?.tagName === "PICTURE") host = host.parentElement;
-    if (!host || host === card.parentElement) return null;
+    if (!slug) return null;
+
+    let img = card.querySelector("img");
+    let host = null;
+    if (img) {
+      // Link wrapping the still
+      host = img.parentElement;
+      if (host?.tagName === "PICTURE") host = host.parentElement;
+    } else {
+      // MUBI's usual card: an empty link laid over the still, beside it
+      //   <div> <div><div><img></div></div> <div><div/><a href="/films/x"></a></div> </div>
+      let box = card.parentElement;
+      for (let i = 0; box && i < 4; i++, box = box.parentElement) {
+        img = box.querySelector("img");
+        if (img) break;
+      }
+      if (!img || !box) return null;
+      // A card's still fills its link; in the page-top banner the link spans
+      // the whole banner and the nearest images are logos (title, festival)
+      const lr = card.getBoundingClientRect();
+      const ir = (img.getBoundingClientRect().width ? img : img.parentElement).getBoundingClientRect();
+      if (!lr.width || !lr.height || ir.width * ir.height < 0.5 * lr.width * lr.height) return null;
+      // Gone up to a row of several films: not this film's card
+      const slugs = new Set([...box.querySelectorAll(CARD_SEL)].map((a) => slugFromHref(a.getAttribute("href"))));
+      if (slugs.size > 1) return null;
+      // On the overlay (above MUBI's clickable layer) when it covers the still
+      host = covers(card.parentElement, img) ? card.parentElement : img.parentElement;
+    }
+    if (!host || host === document.body) return null;
+
     const title = (img.getAttribute("alt") || card.getAttribute("aria-label")
       || card.getAttribute("title") || "").trim();
     return { card, host, id: slug, title };
@@ -152,11 +191,13 @@ window.addEventListener("unhandledrejection", (event) => {
 
       // New card, or a card re-used for another title
       clearHost(host);
+      cardOfHost.set(host, card);
       host.dataset[KEY_ATTR] = id;
       host.dataset[STATE_ATTR] = "pending";
       io.observe(host);
     }
     decorateFilmPage();
+    decorateExpandedTiles();
   }
 
   function clearHost(host) {
@@ -204,8 +245,8 @@ window.addEventListener("unhandledrejection", (event) => {
   }
 
   async function processHost(host) {
-    const card = host.closest(CARD_SEL);
-    const info = card && describeCard(card);
+    const card = cardOfHost.get(host);
+    const info = card?.isConnected ? describeCard(card) : null;
     if (!info || host.dataset[KEY_ATTR] !== info.id) return;
 
     host.dataset[STATE_ATTR] = "loading";
@@ -246,20 +287,13 @@ window.addEventListener("unhandledrejection", (event) => {
     badge.setAttribute("role", "link");
     if (!badgeVisible(data.rating)) badge.style.display = "none";
 
-    // The card opens the film on click: keep badge clicks for us
-    badge.addEventListener("pointerdown", (e) => e.stopPropagation());
-    badge.addEventListener("mousedown", (e) => e.stopPropagation());
-    badge.addEventListener("click", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      if (data.url) window.open(data.url, "_blank", "noopener,noreferrer");
-    });
-
-    badge.addEventListener("mouseenter", () => showHoverCard(badge, data));
-    badge.addEventListener("mouseleave", scheduleHoverCardRemoval);
-
+    // Hover and click are handled by position (see below): MUBI's layers
+    // over the still catch the pointer before it reaches the badge
+    badgeData.set(badge, data);
     host.appendChild(badge);
   }
+
+  const badgeData = new WeakMap(); // badge → rating data
 
   let hoverCard = null;
   let hoverTimer = null;
@@ -307,7 +341,7 @@ window.addEventListener("unhandledrejection", (event) => {
     const gap = 8;
     let top = b.top - r.height - gap;
     if (top < gap) top = b.bottom + gap;
-    const left = Math.min(Math.max(gap, b.left), window.innerWidth - r.width - gap);
+    const left = Math.min(Math.max(gap, b.left), document.documentElement.clientWidth - r.width - gap); // excludes the scrollbar
     hc.style.top  = `${top}px`;
     hc.style.left = `${left}px`;
     requestAnimationFrame(() => hc.classList.add("kym-hover-card-visible"));
@@ -316,14 +350,99 @@ window.addEventListener("unhandledrejection", (event) => {
   }
 
   // Page scroll only: carousels scroll internally
-  window.addEventListener("scroll", removeHoverCard, { passive: true });
+  window.addEventListener("scroll", () => { removeHoverCard(); setHotBadge(null); }, { passive: true });
+
+  // ── Hover and click by position ─────────────────────────────────────────
+  // MUBI lays its film link, title and trailer preview over the still, so
+  // the badge never receives mouse events itself. Find the badge under the
+  // pointer from the badges' positions instead.
+
+  function badgeAt(x, y) {
+    for (const b of document.querySelectorAll(".kym-badge")) {
+      if (b.style.display === "none" || !badgeData.has(b)) continue;
+      const r = b.getBoundingClientRect();
+      if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return b;
+    }
+    return null;
+  }
+
+  let hotBadge = null;
+  function setHotBadge(badge) {
+    if (badge === hotBadge) return;
+    hotBadge?.classList.remove("kym-hot");
+    hotBadge = badge;
+    badge?.classList.add("kym-hot");
+  }
+
+  let moveFrame = 0;
+  document.addEventListener("pointermove", (e) => {
+    if (moveFrame) return;
+    const { clientX: x, clientY: y } = e;
+    moveFrame = requestAnimationFrame(() => {
+      moveFrame = 0;
+      const badge = badgeAt(x, y);
+      if (badge === hotBadge) return;
+      setHotBadge(badge);
+      if (badge) showHoverCard(badge, badgeData.get(badge));
+      else if (hoverCard) scheduleHoverCardRemoval();
+    });
+  }, { passive: true });
+
+  // Capture phase, before MUBI's link opens the film page
+  for (const type of ["pointerdown", "mousedown"]) {
+    window.addEventListener(type, (e) => {
+      if (badgeAt(e.clientX, e.clientY)) e.stopPropagation();
+    }, true);
+  }
+  window.addEventListener("click", (e) => {
+    const badge = e.button === 0 && badgeAt(e.clientX, e.clientY);
+    if (!badge) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const url = badgeData.get(badge)?.url;
+    if (url) window.open(url, "_blank", "noopener,noreferrer");
+  }, true);
+
+  // ── Expanded tile: badge beside the Watch / rate buttons ────────────────
+  // Hovering a tile opens a panel over it (trailer, Watch, synopsis) in a
+  // layer above the card, so the card's badge is hidden. The panel's rate
+  // button names the film: data-testid="rating-button-{slug}".
+
+  function decorateExpandedTiles() {
+    for (const btn of document.querySelectorAll('button[data-testid^="rating-button-"]')) {
+      const slug = btn.dataset.testid.slice("rating-button-".length);
+      if (!/^[a-z0-9-]+$/.test(slug)) continue;
+
+      // On the film's own page the badge is beside the title already
+      if (slugFromHref(location.pathname) === slug) continue;
+
+      // The row holding Watch and this button (a few levels up at most)
+      let row = btn.parentElement;
+      for (let i = 0; row && i < 4 && ![...row.querySelectorAll("button")].some((b) => b !== btn); i++) row = row.parentElement;
+      if (!row || ![...row.querySelectorAll("button")].some((b) => b !== btn)) continue;
+
+      if (row.dataset[KEY_ATTR] === slug) {
+        if (!row.querySelector(":scope > .kym-badge")) {
+          ratingById.get(slug)?.then((data) => {
+            if (row.dataset[KEY_ATTR] === slug && !row.querySelector(":scope > .kym-badge")) renderBadge(row, data, true);
+          });
+        }
+        continue;
+      }
+      row.dataset[KEY_ATTR] = slug;
+      row.querySelector(":scope > .kym-badge")?.remove();
+      getRating({ id: slug, title: "" }).then((data) => {
+        if (row.dataset[KEY_ATTR] === slug) renderBadge(row, data, true);
+      });
+    }
+  }
 
   // ── A film's own page: badge after the title ────────────────────────────
 
   function decorateFilmPage() {
     const slug = slugFromHref(location.pathname);
     const h1 = slug ? document.querySelector("h1") : null;
-    document.querySelectorAll(".kym-badge-inline").forEach((b) => {
+    document.querySelectorAll("h1 > .kym-badge-inline").forEach((b) => {
       if (b.parentElement !== h1 || h1?.dataset[KEY_ATTR] !== slug) b.remove();
     });
     if (!h1) return;
@@ -369,6 +488,12 @@ window.addEventListener("unhandledrejection", (event) => {
     attributes: true,
     attributeFilter: ["href", "src"], // cards re-used for another film
   });
+
+  // Cards in carousels and tabs are laid out (and only then recognised) when
+  // they come into view, often without any change the observer above sees
+  window.addEventListener("scroll", scheduleScan, { passive: true, capture: true });
+  window.addEventListener("resize", scheduleScan, { passive: true });
+  setInterval(() => { if (!document.hidden) scheduleScan(); }, 3000);
 
   scan();
 })();
