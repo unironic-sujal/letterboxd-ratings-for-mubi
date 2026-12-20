@@ -1,0 +1,227 @@
+/* ═══════════════════════════════════════════════════════════════════
+   Letterboxd Ratings for MUBI — Extension UI Styles
+   Injected into MUBI pages
+   Design: ultra-minimal, Letterboxd-native colors
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ── CSS Custom Properties ───────────────────────────────────────── */
+:root {
+  --kym-green:      #00e054;
+  --kym-green-glow: rgba(0, 224, 84, 0.25);
+  --kym-orange:     #ff8000;
+  --kym-bg:         rgba(20, 24, 28, 0.97);
+  --kym-text:       #e5e5e5;
+  --kym-text-dim:   rgba(255, 255, 255, 0.45);
+  --kym-font:       -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   BADGE — compact pill on each card
+   Color-coded by rating tier
+   ══════════════════════════════════════════════════════════════════ */
+
+.kym-badge {
+  /* Lives inside the box around the card's still, top-right: MUBI writes
+     film titles over the bottom of some stills */
+  position: absolute;
+  top: 6px;
+  inset-inline-end: 6px;
+  /* Above the still, below MUBI's header and menus */
+  z-index: 2;
+  box-sizing: border-box;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  min-width: 32px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 5px;
+
+  font-family: var(--kym-font);
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #0a1a0f;
+  letter-spacing: -0.2px;
+  line-height: 1;
+
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+
+  animation: kym-in 0.2s ease-out backwards;
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+
+/* On a film's own page: after the title, in the text flow */
+.kym-badge.kym-badge-inline {
+  position: relative;
+  top: auto;
+  inset-inline-end: auto;
+  display: inline-flex;
+  vertical-align: middle;
+  margin-inline-start: 12px;
+  height: 24px;
+  font-size: 13px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.kym-badge:hover {
+  transform: scale(1.08);
+  filter: brightness(1.08);
+}
+
+/* ── Rating color tiers ───────────────────────────────────────── */
+.kym-badge-green {
+  background: #00e054;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.5), 0 0 10px rgba(0,224,84,0.25);
+}
+
+.kym-badge-orange {
+  background: #ff9800;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.5), 0 0 10px rgba(255,152,0,0.25);
+}
+
+.kym-badge-amber {
+  background: #ff6d3a;
+  color: #1a0a00;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.5), 0 0 10px rgba(255,109,58,0.25);
+}
+
+.kym-badge-red {
+  background: #e53935;
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.5), 0 0 10px rgba(229,57,53,0.25);
+}
+
+@keyframes kym-in {
+  from { opacity: 0; transform: scale(0.8); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   HOVER CARD — compact tooltip that appears above the badge
+   ══════════════════════════════════════════════════════════════════ */
+
+.kym-hover-card {
+  position: fixed;
+  z-index: 2147483647;
+  box-sizing: border-box;
+
+  background: #14181c;
+  border: 1px solid #2c3440;
+  border-radius: 8px;
+  min-width: 200px;
+  max-width: 260px;
+
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(0,224,84,0.08);
+
+  font-family: var(--kym-font);
+  overflow: hidden;
+
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(6px);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.kym-hover-card-visible {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.kym-hc-inner {
+  display: flex;
+  flex-direction: column;
+  padding: 11px 14px;
+  text-decoration: none;
+  color: var(--kym-text);
+  transition: background 0.12s ease;
+}
+
+.kym-hc-inner:hover {
+  background: #1c2228;
+}
+
+/* ── Header: title + year ────────────────────────────────────── */
+.kym-hc-header {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 7px;
+  width: 100%;
+}
+
+.kym-hc-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+}
+
+.kym-hc-year {
+  font-size: 11px;
+  font-weight: 500;
+  color: #8a9bb3;
+  flex-shrink: 0;
+}
+
+/* ── Stats Row ───────────────────────────────────────────────── */
+.kym-hc-stats-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 9px;
+}
+
+.kym-hc-stars {
+  display: flex;
+  gap: 1px;
+  margin-top: -1px;
+}
+
+.kym-star       { font-size: 12px; line-height: 1; }
+.kym-star-full  { color: #00e054; }
+.kym-star-half  { color: #00e054; opacity: 0.5; }
+.kym-star-empty { color: #2c3440; }
+
+.kym-hc-score {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.kym-text-green  { color: #00e054; }
+.kym-text-orange { color: #ff9800; }
+.kym-text-amber  { color: #ff6d3a; }
+.kym-text-red    { color: #e53935; }
+
+.kym-hc-count {
+  font-size: 11px;
+  font-weight: 500;
+  color: #8a9bb3;
+  margin-left: 1px;
+}
+
+/* ── Footer Link ─────────────────────────────────────────────── */
+.kym-hc-footer {
+  border-top: 1px solid #2c3440;
+  padding-top: 7px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #00e054;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.kym-hc-inner:hover .kym-hc-footer {
+  color: #fff;
+}
